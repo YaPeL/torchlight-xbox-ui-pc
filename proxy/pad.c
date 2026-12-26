@@ -1515,7 +1515,7 @@ static void post_key(unsigned vk) {
 }
 
 /* The buttons, on their press (the 360's scheme, section 9a): X attacks the candidate, A picks up
- * the item or talks to the candidate, LB/RB press the hotbar's keys 1 and 2, and B, Y, LT, RT its
+ * the item or talks to the candidate, LB/RB drink the best potion (with none, the hotbar's keys 1 and 2), and B, Y, LT, RT its
  * keys 3 to 6, or 7, 8, 9, 0 with the skill set 2 (x360_menu.c, the skill sets); the d-pad's up
  * and down swap the set. */
 static void buttons_pressed(unsigned char *hero, unsigned pressed) {
@@ -1598,8 +1598,10 @@ static void buttons_pressed(unsigned char *hero, unsigned pressed) {
     }
     for (i = 0; i < sizeof keys / sizeof keys[0]; i++)
         if (pressed & keys[i].bit) {
+            int x360_potion_drink(int slot);
             x360_log("pad: ");
             x360_log(keys[i].name);
+            if (i < 2 && x360_potion_drink((int)i)) { x360_log(": the best potion\r\n"); continue; }
             x360_log(": hotbar key\r\n");
             aim_until = GetTickCount() + 400;
             post_key(x360_skill_set ? keys[i].key2 : keys[i].key);

@@ -133,7 +133,7 @@ creation screens.
 | A | Pick up, talk, use |
 | X | Attack |
 | B, Y, LT, RT | Skills |
-| LB, RB | Health and mana potions |
+| LB, RB | Health and mana potions: the best in the bag for what is missing |
 | Back | Inventory |
 | Start | Pause menu |
 | Right stick click | The map's three views |

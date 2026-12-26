@@ -6418,6 +6418,62 @@ static void large_message_tick(unsigned now) {
     show(x, alpha > 0);
 }
 
+/* LB's and RB's potions: the 360's choice, drunk from the bag. The 360 keeps its hotbar's first two
+ * slots on the best health and mana potion of the hero's bag (sub_822D7C50, a virtual on the bag, and
+ * the player's update, sub_821DC980, 0x821DCE14-0x821DCF04, which ask sub_822D7B38 and sub_822D7BA0).
+ * Both ask sub_822D79F0(hero, effect, missing, count): of the bag's POTIONs (sub_822E34E8, ISA 33)
+ * with the effect (sub_8227DB00: 124 health, 6 mana), the one whose amount is the nearest to what is
+ * missing (the maximum less the current, whole; the first of two as near), and the stacks of all of
+ * them added up, which POTIONCOUNT and MANACOUNT show. The amount is sub_8227A908's: the lower of the
+ * effect's two values (the first when the second is 0) by its level's graph, by its duration by 0.016
+ * (0x820AA4B8). PC's fields: the values +0xfc and +0x100, the duration +0x1c (-900 and -1000 have none:
+ * PC's own reading, Steam 0x479c88). Not ported: the 360 sets the effect's level to the potion's
+ * (+0xf0) before it reads it, and multiplies the amount by sub_8227A2B8 (an effect's list of the
+ * drinker's own bonuses).
+ * PC's first two slots are its keyboard's keys 1 and 2 too, so they are not written: LB and RB use the
+ * potion themselves, by the call PC's hotbar key makes (GOG_USE_ITEM), and the HUD's slot shows it.
+ * With no potion of the kind the key is pressed, as before. Doc section 58. */
+#define GOG_EFFECT_BY_TYPE 0x0047dd70    /* Skill::getEffectByType, on an item's +0x17c */
+#define GOG_EFFECT_VALUE 0x00478e30      /* an effect's value by its index and its level's graph */
+#define GOG_UNIT_HEALTH_NOW 0x394        /* CCharacter: its health, a float */
+#define GOG_UNIT_MANA_NOW 0x3b8          /* CCharacter: its mana, a float */
+#define GOG_UNIT_MAX_HEALTH 0x004901e0
+#define EFFECT_HEALTH 124
+#define EFFECT_MANA 6
+static float potion_amount(unsigned char *effect) {
+    typedef float (__fastcall *value_fn)(void *effect, void *edx, int index);
+    float first = *(float *)(effect + 0xfc), second = *(float *)(effect + 0x100), duration = *(float *)(effect + 0x1c);
+    float amount = ((value_fn)GOG_EFFECT_VALUE)(effect, 0, 0);
+    if (second != 0.0f && second < first) amount = amount * second / first;
+    if (duration != -900.0f && duration != -1000.0f) amount *= duration * 0.016f;
+    return amount;
+}
+
+static unsigned char *best_potion(int type, int lacking, int *count) {
+    typedef void *(__fastcall *by_type_fn)(void *skill, void *edx, int type);
+    unsigned char *inv = *(unsigned char **)(hero + GOG_INVENTORY), *best = 0;
+    float nearest = 999999.0f;               /* 0x820AA6F4 */
+    void **refs;
+    unsigned i, n;
+    *count = 0;
+    if (!inv) return 0;
+    refs = *(void ***)(inv + INV_REFS);
+    n = *(unsigned *)(inv + INV_REFS + 4);
+    for (i = 0; refs && i < n; i++) {
+        unsigned char *item = refs[i] ? *(unsigned char **)((unsigned char *)refs[i] + REF_ITEM) : 0, *skill, *effect;
+        float off;
+        if (!item || !isa(item, 33)) continue;
+        skill = *(unsigned char **)(item + GOG_EFFECT_MANAGER);
+        effect = skill ? (unsigned char *)((by_type_fn)GOG_EFFECT_BY_TYPE)(skill, 0, type) : 0;
+        if (!effect) continue;
+        *count += *(int *)(item + GOG_STACK);
+        off = (float)lacking - potion_amount(effect);
+        if (off < 0.0f) off = -off;
+        if (off < nearest) { nearest = off; best = item; }
+    }
+    return best;
+}
+
 /* A text of the 360's HUD set to the text of PC's window `from` (another name), shown as it. */
 static void copy_text(const char *to, const char *from) {
     void *p = pc_window(from), *x = win_of(HUD_PREFIX, to);
@@ -6426,6 +6482,54 @@ static void copy_text(const char *to, const char *from) {
     value[0] = 0;
     if (p) read_prop(p, "Text", value, sizeof value);
     prop(x, "Text", value);
+}
+
+static char potion_image[2][128];         /* the HUD's icons of LB and RB; "": PC's slot's */
+static unsigned char *best_for(int slot, int *count, int *lacking) {
+    typedef int (__fastcall *max_fn)(void *unit, void *edx);
+    *lacking = slot ? ((max_fn)GOG_MAX_MANA)(hero, 0) - (int)*(float *)(hero + GOG_UNIT_MANA_NOW)
+                    : ((max_fn)GOG_UNIT_MAX_HEALTH)(hero, 0) - (int)*(float *)(hero + GOG_UNIT_HEALTH_NOW);
+    return best_potion(slot ? EFFECT_MANA : EFFECT_HEALTH, *lacking, count);
+}
+
+static void potion_slot(int slot, const char *count_window, const char *pc_count) {
+    static unsigned char *said[2];
+    int count, lacking;
+    unsigned char *item = best_for(slot, &count, &lacking);
+    char buf[16], name[80];
+    potion_image[slot][0] = 0;
+    if (!item) { said[slot] = 0; copy_text(count_window, pc_count); return; }
+    item_icon(item, potion_image[slot], sizeof potion_image[slot]);
+    *put_int(buf, count) = 0;
+    prop(win_of(HUD_PREFIX, count_window), "Text", buf);
+    if (item == said[slot]) return;
+    said[slot] = item;
+    x360_log(slot ? "x360 hud: RB's potion now \"" : "x360 hud: LB's potion now \"");
+    x360_log(unit_name(item, name, sizeof name) ? name : "?");
+    x360_log("\", lacking "); *put_int(buf, lacking) = 0; x360_log(buf);
+    x360_log("\r\n");
+}
+
+/* pad.c, LB (0) or RB (1) in play: the best potion drunk. 0: none in the bag, the key is pressed. */
+int x360_potion_drink(int slot) {
+    int count, lacking, done = 0;
+    if (!find_world() || !ui || !level) return 0;
+    __try {
+        unsigned char *item = best_for(slot, &count, &lacking);
+        if (item) { done = 1; ((use_item_fn)GOG_USE_ITEM)(ui, 0, level, item); }
+    } __except (1) { x360_log("x360 hud: the potion's use failed\r\n"); }
+    return done;
+}
+
+static void potions_tick(void) {
+    if (!find_world()) return;
+    __try {
+        potion_slot(0, "POTIONCOUNT", "SkillText1");
+        potion_slot(1, "MANACOUNT", "SkillText2");
+    } __except (1) {
+        static int told;
+        if (!told) { told = 1; x360_log("x360 hud: the potions' slots failed\r\n"); }
+    }
 }
 
 /* The icon PC shows in its hotbar slot `pc_slot` ("SkillSlot3"), shown in the 360 HUD's slot
@@ -6465,6 +6569,8 @@ static void mirror_icon(const char *slot, const char *pc_slot) {
         if (w != p) read_prop(w, "Image", image, sizeof image);
         for (c = 0; c < nc && sp < 16; c++) stack[sp++] = child_at(w, 0, c);
     }
+    if ((pc_slot[9] == '1' || pc_slot[9] == '2') && !pc_slot[10] && potion_image[pc_slot[9] - '1'][0])
+        copy(image, sizeof image, potion_image[pc_slot[9] - '1'], "");   /* LB, RB: the potion they drink */
     if (!image[0] && icon) prop(icon, "Image", "");   /* an emptied slot: no old image left for the page to copy */
     if (image[0]) {
         float w, h, side = 36.0f * k;   /* the 360's icon side (its CGameUI +0x384): the slot's 36 */
@@ -6986,10 +7092,10 @@ static void hud_tick(void) {
     mirror_bar("PlayerHealthBar", "PlayerHealthBarSub", 0, health);
     mirror_bar("PlayerManaBar", "PlayerManaBarSub", 0, mana);
     mirror_bar("ExperienceBar", "ExperienceBarSub", 1, xp);
-    /* The potions' counts: LB and RB press PC's hotbar keys 1 and 2 (proxy/pad.c), so the counts
-     * are those PC writes on those slots (SkillText1, SkillText2). */
-    copy_text("POTIONCOUNT", "SkillText1");
-    copy_text("MANACOUNT", "SkillText2");
+    /* LB and RB drink the best potions (x360_potion_drink), and the counts are all the potions' of
+     * each kind, as on the 360. */
+    hud_stage = "potions";
+    potions_tick();
     /* Not done yet: the skills on the pad's buttons (the layout's
      * samples hidden). */
     hud_stage = "interact";

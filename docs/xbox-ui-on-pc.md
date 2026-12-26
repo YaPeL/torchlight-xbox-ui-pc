@@ -1483,7 +1483,7 @@ the pet's portrait and bars bottom left. **[the screenshots; the runs]**
     is at full alpha while PC's is shown and fades over 0.5 s once PC hides it. The owner saw the
     fade on the 360. Played by the owner (2026-10-28): the title fades out.
   - **The pad's slots:** LB, RB, B, Y, LT, RT press PC's hotbar keys 1 to 6 (section 9), so the
-    360's slots show PC's: `POTIONCOUNT` and `MANACOUNT` the texts PC writes on its slots 1 and 2,
+    360's slots show PC's: `POTIONCOUNT` and `MANACOUNT` all the bag's potions of the kind (section 58),
     and the icons of PC's `SkillSlot1`-`6` in the 360's LB, RB, B (`SkillSlot5`), Y (4), LT (6),
     RT (7) (a `StaticImage` of ours made in each with `WindowManager::createWindow`, given the
     image of PC's icon). The 360's second set (`SkillSet2`: Y `SkillSlot3`, B 8, LT 9, RT 10)
@@ -3632,7 +3632,7 @@ piece as it was written. The 360's frame update (`sub_821EBA48`) read in order, 
 | A dying or dead hero | no target, no moves, no buttons (`0x821EC0E8` skips to `0x821EC9F4`, which drops the candidates' marks at the client's `+444`, `+452`) when its AI state (`+632`, GOG `+0x284`) is 5 or 6 (*(OT)* `AISTATE_DYING`, `AISTATE_DEAD`) or it is not alive | **was:** the search and the highlight went on | fixed on the branch `audit-dead-hero` |
 | The target's choice | `sub_821EB598` every frame (alive, not 5 or 6) | every 15 ms | same rule |
 | B, Y, LT, RT | `sub_8221BC80(skill)`, aimed by `sub_8221C838` | PC's hotbar keys 3 to 6, the virtual cursor 2 units ahead | to compare: the aim and the target a skill takes |
-| LB, RB | not read yet | PC's hotbar keys 1 and 2 | to read |
+| LB, RB | the best health and mana potion, kept in the hotbar's first two slots (`sub_822D7C50`, `sub_821DC980`) | the same potion, used from the bag; with none, PC's hotbar keys 1 and 2 | same choice (section 58) |
 | Walking, read again | `sub_82199E08(client, 0)`, every frame while the hero is not aiming (`hero[510]` 0) and its AI state is not 34: past the stick's 0.1 dead zone, a destination **5.0** units ahead (the stick turned by the camera) **every frame**, and `hero+1500 = min(len² + 0.2, 1.0)` first (an analog speed?); at rest, `+1500` back to 1.0 and, within 2.0 of its goal, the hero faced 2.4 units along the stick (`sub_82199360`). `sub_8221B8E8` (2.0 units on a 0.1 s timer, section 9) runs only after an action held (`sub_8221BC80` returning 0) | 2.0 units every 0.1 s, a fixed speed, `stopPathing` on release | **different, not changed yet**: `+1500` is read by `sub_821D5410` and `sub_822E3A30`, not yet read; PC's `+0x5e8` (`+1500 + 0xc`) is written by its path code (`0x48cd51`), so likely another field. To read before any change (it may be the "remolino" of section 9) |
 | Start and Back in a cinematic | not traced | handled before the cinematic's test | to trace |
 | Paths and collisions | the engine (A*, `passableBetween`) | PC's engine | to confirm with OpenTorchlight |
@@ -4776,3 +4776,31 @@ when the converted folder is in the game's folder, and the proxy takes a relativ
 DLL's folder (`out_resolve`, in `read_config`). An absolute `out=` (an older ini, `C:\`, `Z:\`,
 `\\server`, `/`) is kept as it is. The log's `mode scheme, out "..."` line shows the resolved path.
 Tests: `OutResolveTest` (the function compiled on the host) and the installer's ini test.
+
+## 58. LB's and RB's potions (issue #137, 2026-12-26)
+
+A skill put on PC's hotbar key 1 or 2 took the potion's button, and a slot whose potions ran out
+stayed on that size with others in the bag. **[read, 360]** The 360 keeps the first two slots itself:
+- `sub_822D7C50` (a virtual, on the bag) and the player's update (`sub_821DC980`,
+  0x821DCE14-0x821DCF04, when the whole part of the health or mana changes) ask `sub_822D7B38` for a
+  health potion and `sub_822D7BA0` for a mana one. One found that is not the slot's: its GUID goes in
+  the slot (`+0x890`, `+0x898`) and the slot's skill is cleared (`+0x840`, `+0x848`). None found: the
+  slot is left as it is.
+- Both ask `sub_822D79F0`: of the bag's potions (ISA 33) with the effect (124 health, 6 mana), the one
+  whose amount is nearest to what is missing, the first of two as near; and the stacks of all of them
+  added up, the slot's count. The amount is `sub_8227A908`'s: the lower of the effect's two values by
+  its duration by 0.016.
+
+**[port]** (`potions_tick` and `x360_potion_drink` in `proxy/x360_menu.c`) The same choice, made when LB or
+RB is pressed, and every 50 ms for the HUD's icon and count. PC's fields: the mana `+0x3b8`, the effect's
+second value `+0x100` and duration `+0x1c`, read in Steam's code (`0x479c88`); GOG's (`0x47acb0`) has the
+same instructions.
+- **Where it differs from the 360:** PC's first two slots are its keyboard's keys 1 and 2 too, so they are not
+  written. The potion is used straight from the bag by the call PC's hotbar key makes (GOG `0x5501b0`, Steam
+  `0x54ba00`), and a skill or item on keys 1 and 2 stays there and in the save. With no potion of the kind
+  the pad presses the key, as before.
+- Not ported: the effect's level set to the potion's (`+0xf0`) before it is read, and
+  `sub_8227A2B8`'s bonuses of the drinker; a potion with either could be ranked otherwise.
+- **[run, Steam 17685, 2026-12-26]** The choice, in a first version that wrote the slots: LB moved to another
+  size as the health fell and as a size ran out. This version, GOG 17870: LB and RB each chose a
+  potion of the bag.

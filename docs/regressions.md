@@ -353,6 +353,17 @@ here. Games' texts are named by role, never quoted.
 - **QA checklist:** an equipped item into the transmuter by X, the transmuter closed and opened
   again: one item, back where it was.
 
+## A skill on LB or RB, no potion there (issue #137, fixed)
+
+- **What happened:** LB and RB press PC's hotbar keys 1 and 2. A skill put on either by mistake took the
+  potion's button, with no way back from the pad, and a potion size that ran out left the button empty.
+- **Should have been caught by:** the reading of the 360's LB and RB, left as "to read" in the doc's
+  table.
+- **Caught by:** a player's report on a release.
+- **Covered now:** LB and RB drink the potion the 360 would choose, whatever keys 1 and 2 hold (doc
+  section 58); the log names each new choice.
+  QA checklist: the potions of two sizes.
+
 ## QA checklist
 
 What a QA run checks by hand, from the entries above, besides the change it is for:
@@ -375,4 +386,6 @@ What a QA run checks by hand, from the entries above, besides the change it is f
 - the stop's black screen closed with A held: the title does not take the A;
 - a stop's text on the black screen at 1280x720 and on the Steam Deck: wrapped, all of it seen;
 - with `test_save_hook_fails=1` and with `test_load_hook_fails=1`, on a copy of a save: the game
-  ends before any save, the save byte for byte the same after.
+  ends before any save, the save byte for byte the same after;
+- two sizes of health potion in the bag, a skill on PC's key 1: LB drinks a potion, and the other size
+  when one runs out; the same for mana with RB.
