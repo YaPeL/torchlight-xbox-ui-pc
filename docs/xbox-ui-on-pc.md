@@ -4793,8 +4793,8 @@ stayed on that size with others in the bag. **[read, 360]** The 360 keeps the fi
 
 **[port]** (`potions_tick` and `x360_potion_drink` in `proxy/x360_menu.c`) The same choice, made when LB or
 RB is pressed, and every 50 ms for the HUD's icon and count. PC's fields: the mana `+0x3b8`, the effect's
-second value `+0x100` and duration `+0x1c`, read in Steam's code (`0x479c88`), not checked in GOG's: section
-16 found no field moved between the two.
+second value `+0x100` and duration `+0x1c`, read in Steam's code (`0x479c88`); GOG's (`0x47acb0`) has the
+same instructions.
 - **Where it differs from the 360:** PC's first two slots are its keyboard's keys 1 and 2 too, so they are not
   written. The potion is used straight from the bag by the call PC's hotbar key makes (GOG `0x5501b0`, Steam
   `0x54ba00`), and a skill or item on keys 1 and 2 stays there and in the save. With no potion of the kind
