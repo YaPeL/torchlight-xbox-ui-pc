@@ -4802,4 +4802,5 @@ same instructions.
 - Not ported: the effect's level set to the potion's (`+0xf0`) before it is read, and
   `sub_8227A2B8`'s bonuses of the drinker; a potion with either could be ranked otherwise.
 - **[run, Steam 17685, 2026-12-26]** The choice, in a first version that wrote the slots: LB moved to another
-  size as the health fell and as a size ran out. This version, RB's change and GOG: not run.
+  size as the health fell and as a size ran out. This version, GOG 17870: LB and RB each chose a
+  potion of the bag.
